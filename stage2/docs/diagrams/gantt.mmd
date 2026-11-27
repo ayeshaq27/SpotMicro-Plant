@@ -1,0 +1,20 @@
+gantt
+  title SpotMicro-Plant roadmap (Stage 3 closes Dec 15)
+  dateFormat YYYY-MM-DD
+  axisFormat %b %d
+  section Hardware
+  Print + assemble + WAGO power harness   :h1, 2026-11-27, 4d
+  Bucks load test, servo calibration, stand :h2, 2026-11-30, 3d
+  section Locomotion
+  IK + teleop crawl                       :l1, 2026-12-03, 4d
+  IMU levelling + safe stop               :l2, 2026-12-06, 3d
+  section Perception
+  Dataset + train models (laptop)         :p1, 2026-11-27, 6d
+  BPU conversion + latency fix            :p2, 2026-12-03, 5d
+  section Alerts
+  Uplift TTS + Telegram voice note        :a1, 2026-12-04, 5d
+  section Integration
+  Auto-inspect + mock row runs            :i1, 2026-12-09, 3d
+  Demo video                              :milestone, m1, 2026-12-11, 0d
+  Final 72-hour window + submit           :crit, i2, 2026-12-12, 3d
+  Stage 3 closes                          :milestone, m2, 2026-12-15, 0d

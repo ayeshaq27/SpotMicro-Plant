@@ -1,0 +1,30 @@
+flowchart LR
+  subgraph SENSE["Sensors"]
+    CAM["GS130W stereo camera<br/>MIPI, 640x480 @ 15 fps"]
+    IMU["GY-521 MPU6050 IMU<br/>I2C 0x68 @ 100 Hz"]
+    OP["Operator<br/>gamepad / keyboard"]
+  end
+  subgraph AI["AI perception (RDK X5)"]
+    DET["Plant detector<br/>YOLOv8n INT8 - BPU"]
+    CLS["Disease classifier<br/>MobileNetV2/ResNet18 INT8 - BPU"]
+    DEP["Stereo depth<br/>StereoNet - BPU"]
+  end
+  subgraph PLAN["Planning and state (CPU)"]
+    MM["Mission manager<br/>state machine"]
+    GAIT["Gait controller<br/>IK + trot / crawl"]
+    AL["Alert manager<br/>dedupe + queue"]
+  end
+  subgraph ACT["Actuators and outputs"]
+    PCA["2x PCA9685 -> 12x DS3225 servos"]
+    LCD["16x2 status LCD"]
+    PHONE["Farmer phone<br/>text + voice note"]
+  end
+  UPL[("Uplift AI TTS<br/>cloud, Urdu / Sindhi")]
+  CAM --> DET --> CLS --> MM
+  CAM --> DEP --> MM
+  IMU --> GAIT
+  IMU --> MM
+  OP --> MM
+  MM -->|cmd_vel, body pose| GAIT --> PCA
+  MM -->|diagnosis| AL --> UPL --> AL --> PHONE
+  MM --> LCD

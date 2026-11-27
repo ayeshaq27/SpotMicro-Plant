@@ -1,0 +1,20 @@
+stateDiagram-v2
+  [*] --> BOOT
+  BOOT --> IDLE: self-test OK (I2C devices found, camera up)
+  IDLE --> TELEOP: operator drives (Stage 3 demo mode)
+  TELEOP --> IDLE: operator stops
+  TELEOP --> INSPECT: plant at 25-60 cm, gait halted
+  IDLE --> PATROL: start autonomous row (stretch)
+  PATROL --> APPROACH: plant detected, conf >= 0.5
+  APPROACH --> INSPECT: depth 25-40 cm, gait stopped
+  INSPECT --> REPORT: diseased, conf >= 0.7 over 3 frames
+  INSPECT --> RESUME: healthy or low confidence
+  REPORT --> RESUME: alert queued
+  RESUME --> TELEOP: came from teleop
+  RESUME --> PATROL: came from patrol
+  PATROL --> IDLE: row end / mission done
+  TELEOP --> SAFE_STOP: tilt > 25 deg or estop
+  PATROL --> SAFE_STOP: tilt > 25 deg or estop
+  APPROACH --> SAFE_STOP: tilt > 25 deg or estop
+  INSPECT --> SAFE_STOP: estop
+  SAFE_STOP --> IDLE: operator reset

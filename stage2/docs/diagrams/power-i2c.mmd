@@ -1,0 +1,10 @@
+flowchart LR
+  BAT["Zeee 2S LiPo 7.4 V<br/>5200 mAh, Deans"] --> SW["Rocker switch<br/>rear cover"]
+  SW --> B1["Buck #1 -> 6.0 V"] --> P1["PCA9685 #1 V+<br/>front 6 servos"]
+  SW --> B2["Buck #2 -> 6.0 V"] --> P2["PCA9685 #2 V+<br/>rear 6 servos"]
+  SW --> B3["Buck #3 -> 5.1 V"] --> X5["RDK X5<br/>USB-C power"]
+  X5 -- "I2C SDA/SCL 3.3 V" --> P1
+  X5 -- "I2C" --> P2
+  X5 -- "I2C" --> IMU["MPU6050 0x68"]
+  X5 -- "I2C" --> LCD["16x2 LCD backpack 0x27"]
+  X5 -- "MIPI x2, 22-pin FFC" --> CAM["GS130W stereo"]

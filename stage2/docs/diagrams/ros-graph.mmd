@@ -1,0 +1,42 @@
+flowchart LR
+  subgraph DRV["Drivers"]
+    cam["/mipi_cam"]
+    imu["/imu_node"]
+    teleop["/teleop_joy"]
+  end
+  subgraph PERC["Perception - BPU"]
+    det["/plant_detector"]
+    cls["/disease_classifier"]
+    stereo["/stereonet_node"]
+  end
+  subgraph DEC["Decision"]
+    mm["/mission_manager"]
+    cli["/mission_cli"]
+  end
+  subgraph CTRL["Control"]
+    gait["/gait_controller"]
+    servo["/servo_driver"]
+  end
+  subgraph OUT["Outputs"]
+    alert["/alert_manager"]
+    tts["/uplift_tts"]
+    lcd["/lcd_status"]
+  end
+
+  cam -- "/image_raw : Image : 15 Hz" --> det
+  cam -- "/stereo/image_combined : Image : 10 Hz" --> stereo
+  det -- "/plant/detections : PerceptionTargets : 15 Hz" --> cls
+  det -- "/plant/detections" --> mm
+  cls -- "/plant/diagnosis : PlantDiagnosis : 1-2 Hz" --> mm
+  stereo -- "/stereo/depth : Image : 10 Hz" --> mm
+  imu -- "/imu/data : Imu : 100 Hz" --> gait
+  imu -- "/imu/data" --> mm
+  teleop -- "/cmd_vel_teleop : Twist : 20 Hz" --> mm
+  cli == "action /inspect_row : InspectRow" ==> mm
+  mm -- "/cmd_vel : Twist : 10 Hz" --> gait
+  mm -- "/body_pose : Pose : on change" --> gait
+  mm -- "/estop : Bool : event" --> gait
+  gait -- "/joint_commands : JointState : 50 Hz" --> servo
+  mm -- "/alerts/new : FarmerAlert : event" --> alert
+  alert -. "srv /uplift/synthesize : SynthesizeVoice" .-> tts
+  mm -- "/robot/status : RobotStatus : 2 Hz" --> lcd
