@@ -10,8 +10,7 @@ Ctrl+C glides back to stand. Tilts past 25 deg -> stops.
 How it works: the yaw at the start is the target heading. If Milo drifts left
 (yaw goes +), the left legs take longer steps and the right legs shorter ones,
 which steers it back to the right, and the other way round for a drift right.
-Your tuned STRIDE_SCALE from walk.py is still the starting point; the IMU only
-adds a small correction on top.
+STRIDE_SCALE from walk.py is the baseline; the IMU adds a small correction on top.
 
 Reuses walk.py's IK, foot trajectory, servo code and tuned settings,
 so tuning walk.py also tunes this.
@@ -27,10 +26,10 @@ MAX_CORR = 18.0   # mm, largest correction per side (STRIDE is 45)
 SMOOTH = 0.5      # s, smooths the side-to-side wobble each step adds to yaw
 FLIP = False      # set True only if the correction makes it curve MORE
 
-# settings added to walk.py later; fall back safely if one is missing
-Z_TRIM = getattr(w, "Z_TRIM", {leg: 0 for leg in w.LEGS})
-LIFT_EXTRA = getattr(w, "LIFT_EXTRA", {leg: 0 for leg in w.LEGS})
-LIFT_FRONT = getattr(w, "LIFT_FRONT", w.LIFT)
+# gait settings from walk.py
+Z_TRIM = w.Z_TRIM
+LIFT_EXTRA = w.LIFT_EXTRA
+LIFT_FRONT = w.LIFT_FRONT
 
 
 def clamp(v, lo, hi):

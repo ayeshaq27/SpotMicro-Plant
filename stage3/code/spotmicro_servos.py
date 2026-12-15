@@ -33,7 +33,7 @@ MAX_US = 2500        # pulse width at MAX_ANGLE (270 deg)
 MAX_ANGLE = 270
 STEP_DELAY = 0.3     # seconds between servos, so they don't all spike current at once
 
-# name: (pca board, channel)  - matches the tape labels, e.g. "FL-3 · P1·2"
+# name: (pca board, channel)
 SERVOS = {
     "RR-3": (1, 0),  "RR-2": (1, 1),  "RR-1": (1, 2),
     "RL-3": (1, 4),  "RL-2": (1, 5),  "RL-1": (1, 6),
@@ -41,10 +41,9 @@ SERVOS = {
     "FL-3": (2, 13), "FL-2": (2, 14), "FL-1": (2, 15),
 }
 
-# Per-servo trim in degrees, filled in later during calibration
+# Per-servo trim in degrees, added to every command
 # (e.g. if FL-1 looks 4 deg off at 90, set "FL-1": -4)
 TRIM = {name: 0 for name in SERVOS}
-TRIM["RL-1"] = 0   # re-seated after getting stuck, Dec 3
 
 # ------------------------------------------------------------- PCA9685 ---
 MODE1, MODE2, PRESCALE, LED0_ON_L = 0x00, 0x01, 0xFE, 0x06

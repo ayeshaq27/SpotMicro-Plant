@@ -3,7 +3,7 @@
 Milo live camera view in your browser.
 
   python3 live.py
-  then open  http://192.168.0.43:8080  on your Mac
+  then open  http://<board-ip>:8080  in a browser
 
 Shows exactly what scan.py / demo.py see (it uses marker.py's camera):
   - green box  = the leaf it found; this is exactly what scan.py sends to the plant model
@@ -85,7 +85,7 @@ if __name__ == "__main__":
     cam = Camera()
     threading.Thread(target=grab_loop, args=(cam,), daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
-    print(f"Live view: open http://<Milo's IP>:{PORT} on your Mac. Ctrl+C to stop.")
+    print(f"Live view: open http://<Milo's IP>:{PORT} in a browser. Ctrl+C to stop.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

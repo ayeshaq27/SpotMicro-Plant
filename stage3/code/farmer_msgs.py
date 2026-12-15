@@ -2,11 +2,10 @@
 """
 Farmer messages for Milo, in Urdu (for Uplift AI's voice) plus a short English line.
 
-Used by make_voice_notes.py (on the Mac, to make one voice note per class)
-and alert.py (on Milo, to send the WhatsApp message).
+Used by alert.py to build the WhatsApp/Telegram text and the Uplift voice notes.
 
-The advice is fixed text written ahead of time. It never names a pesticide or a dose,
-only "see your agriculture expert". Please proofread the Urdu before the demo.
+The advice is fixed text. It never names a pesticide or a dose,
+only "see your agriculture expert".
 """
 
 CROPS_UR = {

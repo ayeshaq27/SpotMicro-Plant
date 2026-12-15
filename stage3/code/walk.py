@@ -20,7 +20,7 @@ L1, L2 = 105.0, 135.0              # thigh, shin (mm), pivot to pivot / knee to 
 STAND_FOOT = {"F": (-10.0, 200.0), "R": (-15.0, 195.0)}
 Z_TRIM = {"FR": 0, "FL": 0, "RR": 0, "RL": 0}   # mm, + pushes that foot down
 
-# same values as ~/stand.py
+# stand pose (keep in sync with stand.py)
 STAND = {
     "FR-1": 130, "FR-2": 105, "FR-3": 188,
     "FL-1": 135, "FL-2": 90,  "FL-3": 70,
@@ -28,7 +28,7 @@ STAND = {
     "RL-1": 135, "RL-2": 45,  "RL-3": 65,
 }
 
-# direction test (Dec 14): right side bigger number = thigh forward / knee bends more,
+# servo directions: right side bigger number = thigh forward / knee bends more,
 # left side is mirrored
 SIDE_DIR = {"R": +1, "L": -1}
 

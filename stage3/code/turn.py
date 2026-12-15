@@ -20,10 +20,10 @@ SLOW_DOWN = 20.0       # deg before the target where steps start to shrink (less
 MIN_SCALE = 0.35       # smallest step size near the target (fraction of TURN_STRIDE)
 TIMEOUT = 25.0         # give up after this many seconds
 
-# settings added to walk.py later; fall back safely if one is missing
-Z_TRIM = getattr(w, "Z_TRIM", {leg: 0 for leg in w.LEGS})
-LIFT_EXTRA = getattr(w, "LIFT_EXTRA", {leg: 0 for leg in w.LEGS})
-LIFT_FRONT = getattr(w, "LIFT_FRONT", w.LIFT)
+# gait settings from walk.py
+Z_TRIM = w.Z_TRIM
+LIFT_EXTRA = w.LIFT_EXTRA
+LIFT_FRONT = w.LIFT_FRONT
 
 
 def turn(direction, angle):
