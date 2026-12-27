@@ -3,30 +3,31 @@
 Milo: walk forward and use the IMU gyro to hold a straight heading.
 
 Run `stand` first, then:
-  python3 walk_straight.py 10        # walk 10 s, holding the heading it started with
-  python3 walk_straight.py 10 off    # same walk, correction off (to compare)
+  python3 walk_straight2.py 10        # walk 10 s, holding the heading it started with
+  python3 walk_straight2.py 10 off    # same walk, correction off (to compare)
 Ctrl+C glides back to stand. Tilts past 25 deg -> stops.
 
 How it works: the yaw at the start is the target heading. If Milo drifts left
 (yaw goes +), the left legs take longer steps and the right legs shorter ones,
 which steers it back to the right, and the other way round for a drift right.
-STRIDE_SCALE from walk.py is the baseline; the IMU adds a small correction on top.
+STRIDE_SCALE from walk2.py is the baseline; the IMU adds a small correction on top.
 
-Reuses walk.py's IK, foot trajectory, servo code and tuned settings,
-so tuning walk.py also tunes this.
+Reuses walk2.py's IK, foot trajectory, servo code and tuned settings,
+so tuning walk2.py also tunes this.
 """
 import sys, time
 from smbus2 import SMBus
-import walk as w
+import walk2 as w
+w.Z_TRIM["FR"] = 5   # FR presses down 5 mm, straight walk only
 from imu import IMU
 
 KP = 1.2          # mm of step difference per degree of heading error
 KI = 0.15         # mm per (degree x second): slowly removes a steady drift
-MAX_CORR = 18.0   # mm, largest correction per side (STRIDE is 45)
+MAX_CORR = 18.0   # mm, largest correction per side (STRIDE is 40)
 SMOOTH = 0.5      # s, smooths the side-to-side wobble each step adds to yaw
 FLIP = False      # set True only if the correction makes it curve MORE
 
-# gait settings from walk.py
+# gait settings from walk2.py
 Z_TRIM = w.Z_TRIM
 LIFT_EXTRA = w.LIFT_EXTRA
 LIFT_FRONT = w.LIFT_FRONT
@@ -36,11 +37,26 @@ def clamp(v, lo, hi):
     return max(lo, min(hi, v))
 
 
-def walk_straight(bus, imu, secs, heading=0.0, correct=True):
+def lean_in(bus):
+    """From stand, ease into the walking lean so nothing jerks at the first step."""
+    for name, a in w.STAND.items():
+        w.write(bus, name, a)
+    w.glide(bus, w.STAND, w.ready_pose(), 1.0)
+
+
+def back_to_stand(bus, last):
+    """Put all four feet down first, then ease back to stand."""
+    w.glide(bus, last, w.ready_pose(), 0.4)
+    w.glide(bus, w.ready_pose(), w.STAND, 0.8)
+
+
+def walk_straight(bus, imu, secs, heading=0.0, correct=True, last=None):
     """Walk for `secs`, steering toward `heading` (deg, + = left of the start).
+    Milo must already be in w.ready_pose() (leaned forward), see lean_in().
     Returns the last servo angles so the caller can glide back to stand.
     demo.py can call this between turns with the same bus and IMU."""
-    last = dict(w.STAND)
+    last = {} if last is None else last       # kept up to date, so Ctrl+C can glide from here
+    last.update(w.ready_pose())
     yaw_f = imu.yaw
     integral = 0.0
     corr = 0.0
@@ -67,7 +83,7 @@ def walk_straight(bus, imu, secs, heading=0.0, correct=True):
         else:
             corr = 0.0
 
-        ramp = clamp(t / w.RAMP, 0.0, 1.0)
+        ramp = clamp(min(t, secs - t) / w.RAMP, 0.0, 1.0)      # ease in and out
         for leg in w.LEGS:
             x0, z0 = w.STAND_FOOT[leg[0]]
             z0 += Z_TRIM.get(leg, 0)
@@ -86,30 +102,37 @@ def walk_straight(bus, imu, secs, heading=0.0, correct=True):
     return last
 
 
-def main(secs, correct):
+AIM = 5.0   # deg to Milo's right while walking, cancels the slide left
+
+
+def main(secs, correct, aim=AIM):      # aim = deg to Milo's right, cancels sliding left
     with SMBus(w.I2C_BUS) as bus:
         w.init(bus)
-        for name, a in w.STAND.items():
-            w.write(bus, name, a)
+        lean_in(bus)
         print("Calibrating IMU, keep Milo still...")
         imu = IMU()
         imu.yaw = 0.0
-        print(f"Walking {secs:.0f} s, correction {'ON' if correct else 'OFF'}  (Ctrl+C to stop)")
-        last = dict(w.STAND)
+        print(f"Walking {secs:.0f} s, correction {'ON' if correct else 'OFF'}, aiming {aim:.0f} deg right  (Ctrl+C to stop)")
+        last = w.ready_pose()
         try:
-            last = walk_straight(bus, imu, secs, 0.0, correct)
+            walk_straight(bus, imu, secs, -aim, correct, last)
         except KeyboardInterrupt:
             print("\nStopped.")
         finally:
-            w.glide(bus, last, w.STAND)
+            back_to_stand(bus, last)
             time.sleep(0.3)
             print(f"\nDone: heading off by {imu.yaw:+.1f} deg (+ = drifted left)")
 
 
 if __name__ == "__main__":
     args = sys.argv[1:]
+    aim = AIM
+    if "aim" in args:                      # e.g. python3 walk_straight2.py 10 aim 8
+        i = args.index("aim")
+        aim = max(-20.0, min(20.0, float(args[i + 1])))
+        del args[i:i + 2]
     try:
         secs = float(args[0]) if args else 10.0
     except ValueError:
         sys.exit(__doc__)
-    main(secs, not (len(args) > 1 and args[1] == "off"))
+    main(secs, not (len(args) > 1 and args[1] == "off"), aim)

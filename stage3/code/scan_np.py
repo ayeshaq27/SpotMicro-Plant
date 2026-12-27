@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-Milo, standing still: watch for the red flag, and when it's close, scan the
+Milo, standing still: watch for the neon pink X flag, and when it's close, scan the
 printed plant photo in the middle of the picture with the disease model.
 The LCD shows every step. No servos move, so it's quiet.
 
-  python3 scan.py            # flag triggers the scan (like the real demo)
-  python3 scan.py now        # scan right away, no flag needed (to test photos)
+  python3 scan_np.py            # flag triggers the scan (like the real demo)
+  python3 scan_np.py now        # scan right away, no flag needed (to test photos)
   add --no-send to either    # skip the WhatsApp/Telegram message to the farmer
 
-Needs marker.py next to it, and the model files in ~/plant
+Needs marker.py and marker_np.py next to it, and the model files in ~/plant
 (plant_resnet18_160_bayese_nv12.bin + classes.txt). Use --plant DIR if they're elsewhere.
 Finds the leaf by its green colour and scans just that (centre of the picture if none found).
 Each scan saves what the model saw and where it looked, named with the time and result,
@@ -17,7 +17,8 @@ e.g. scan_1215_010612_Grape_Black_rot.jpg and ..._box.jpg (nothing gets overwrit
 import argparse, os, sys, time, threading
 import numpy as np
 import cv2
-from marker import Camera, find_red, find_leaf
+from marker import Camera, find_leaf
+from marker_np import find_flag, CloseCheck, STOP_CM
 
 try:
     import alert                      # WhatsApp/Telegram + Uplift voice note to the farmer (alert.py + farmer_msgs.py)
@@ -29,8 +30,6 @@ try:
 except ImportError:
     from hobot_dnn_rdkx5 import pyeasy_dnn as dnn
 
-STOP_AREA = 4.0     # % of the picture the flag fills to count as "close" (same as demo.py)
-CONFIRM = 0.3       # s the flag must stay close before scanning
 CROP = 0.6          # fallback: middle 60% of the picture, used only if no leaf is found
 FRAMES = 5          # frames averaged per scan (steadier answer)
 UNSURE_BELOW = 0.60
@@ -194,40 +193,38 @@ def main():
                 t.join(timeout=60)      # wait for the message to send before exiting
             return
 
-        print(f"Watching for the flag (close = {STOP_AREA}% of picture). Ctrl+C to stop.")
-        close_since, armed = None, True
+        print(f"Watching for the flag (within {STOP_CM:.0f} cm). Ctrl+C to stop.")
+        check, armed = CloseCheck(), True
         while True:
             f = cam.frame()
             if f is None:
                 continue
-            area, off, _ = find_red(f)
-            now = time.time()
+            cm, off, _, _ = find_flag(f)
+            close = check.update(cm)
             side = "L" if off < -0.3 else "R" if off > 0.3 else "C"
-            print(f"flag {area:5.1f}% {side if area else '-'}   ", end="\r")
+            print(f"flag {cm:4.0f} cm {side}   " if cm else "no flag          ", end="\r")
 
             if not armed:                     # wait for the flag to leave before scanning again
-                if area < STOP_AREA / 2:
+                if cm and cm <= STOP_CM + 10:
+                    seen = time.time()
+                elif time.time() - seen > 1.0:
                     armed = True
                     lcd.show("Looking for flag", "")
                 continue
 
-            if area >= STOP_AREA:
-                close_since = close_since or now
-                if now - close_since >= CONFIRM:
-                    lcd.show("Flag spotted!", "Stopping")
-                    print(f"\nFlag spotted at {area:.1f}%")
-                    time.sleep(1.0)
-                    scan(cam, model, lcd, n, send)
-                    n += 1
-                    time.sleep(SHOW_RESULT)
-                    lcd.show("Done. Move flag", "away to rescan")
-                    close_since, armed = None, False
-                    continue
-            else:
-                close_since = None
+            if close:
+                lcd.show("Flag detected", f"within {STOP_CM:.0f} cm")
+                print(f"\nFlag detected within {STOP_CM:.0f} cm")
+                time.sleep(1.0)
+                scan(cam, model, lcd, n, send)
+                n += 1
+                time.sleep(SHOW_RESULT)
+                lcd.show("Done. Move flag", "away to rescan")
+                check, armed, seen = CloseCheck(), False, time.time()
+                continue
 
-            if area > 0:
-                lcd.show("Looking for flag", f"Flag {area:4.1f}% {side}")
+            if cm:
+                lcd.show("Looking for flag", f"Flag {cm:.0f} cm {side}")
             else:
                 lcd.show("Looking for flag", "")
     except KeyboardInterrupt:
