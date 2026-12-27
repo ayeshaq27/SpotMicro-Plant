@@ -256,6 +256,7 @@ This resets when the cable is unplugged or the Mac restarts, so rerun the `ifcon
 ├── stage1/
 │   └── evidence/         # Screenshots and clips (Wi-Fi details, IPs, and serials redacted)
 ├── stage2/               # Proposal, roadmap, diagrams
+├── hardware/             # 3D print files for the parts I changed
 └── stage3/
     ├── TECHNICAL.md      # Architecture, interfaces, calibration, safety, known issues, recovery
     ├── code/             # Everything that runs on Milo, including the compiled model
@@ -264,7 +265,7 @@ This resets when the cable is unplugged or the Mac restarts, so rerun the `ifcon
 
 ## Credits
 
-- **Original SpotMicro design:** [Spotmicro - robot dog](https://www.thingiverse.com/thing:3445283) by Deok-yeon Kim (KDY0523), licensed under Creative Commons Attribution. Milo's body is based on this design. I changed some of the printed parts to fit the RDK X5, the stereo camera and the LCD, and added screw holes to the shoulder joints for the servo horns.
+- **Original SpotMicro design:** [Spotmicro - robot dog](https://www.thingiverse.com/thing:3445283) by Deok-yeon Kim (KDY0523), licensed under Creative Commons Attribution. Milo's body is based on this design. I changed some of the printed parts to fit the RDK X5, the stereo camera and the LCD, and added screw holes to the shoulder joints for the servo horns. The changed parts are in [`hardware/`](hardware/README.md).
 - **Walking gait reference:** [spotMicro](https://github.com/mike4192/spotMicro) by Mike (mike4192), MIT License. Milo's walk was unstable at first, so I researched other SpotMicro builds and noticed that Mike's robot walks in a lower crouch and spends less time balancing on two feet. Trying the same on Milo cut the body sway and led to the final walk in `walk3_dec26.py`.
 
 Thank you both for sharing your work.
