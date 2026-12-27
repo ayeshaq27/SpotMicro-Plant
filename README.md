@@ -26,40 +26,47 @@ Proposal, architecture, BOM and roadmap: [`stage2/PROPOSAL.md`](stage2/PROPOSAL.
 
 ## Stage 3 — Launch: Milo, the crop-inspecting robot dog
 
-Milo is a 12-servo SpotMicro quadruped built around the RDK X5. It walks a straight line along a plant row using IMU heading correction. When it sees a red marker flag it stops and finds the leaf in the camera picture. It runs a 38-class plant disease model on the X5's BPU and sends the farmer the leaf photo, the diagnosis in Urdu and English, and an Urdu voice note on WhatsApp (voice by Uplift AI).
+Milo is a 12-servo SpotMicro quadruped built around the RDK X5. It walks a straight line along a plant row using IMU heading correction, stops about 40 cm from a neon pink flag marked with a black X, and turns 90° to face the plant. It then watches the leaf live for 35 seconds while a 38-class plant disease model runs on the X5's BPU. The diagnosis goes over ROS 2 to a separate alert node, which sends the farmer the leaf photo, the diagnosis in Urdu and English, and an Urdu voice note on WhatsApp (voice by Uplift AI). Finally, Milo turns back to the row.
+
+**Demo video:** https://youtu.be/ck6mrfsxZyk
 
 | Challenge | Status | Evidence |
 | --- | --- | --- |
-| 1. Prototype integration (AI model, motors, IMU, camera, LCD) | ✅ Done | `stage3/code/`, `stage3/evidence/` |
-| 2. Real-time AI inference on the BPU | ✅ Done | [Benchmarks](#benchmarks) |
-| 3. Demo video, docs, repo | ⏳ In progress | Video: `(link)` · [`stage3/TECHNICAL.md`](stage3/TECHNICAL.md) |
+| 1. Prototype integration (AI model, ROS 2, servos, IMU, camera, LCD) | ✅ Done | `stage3/code/`, [`stage3/TECHNICAL.md`](stage3/TECHNICAL.md) |
+| 2. Real-time AI inference on the BPU | ✅ Done | [Benchmarks](#benchmarks), [`bpu_perf.txt`](stage3/evidence/bpu_perf.txt), demo video |
+| 3. Demo video, docs, repo | ✅ Done | [Video](https://youtu.be/ck6mrfsxZyk) · [`stage3/TECHNICAL.md`](stage3/TECHNICAL.md) |
 
 ### Measured results
 
 - **Disease model accuracy:** 99.2% top-1 on the PlantVillage validation split (10,861 images, 38 classes, ResNet18 at 160×160).
-- **Inference on the BPU:** 3.2 ms per leaf with the INT8 `.bin` model (`predict_x5.py`, single image). The quantized model matches the float model with a cosine similarity of 0.9997.
-- **Through Milo's camera, with printed photos 20–30 cm away:**
+- **Inference on the BPU:** 2.59 ms average over 200 frames (`hrt_model_exec perf`), and 2.8–2.9 ms during the live demo. The quantized model matches the float model with a cosine similarity of 0.9997.
+- **Final demo run (Dec 27, wood floor, printed photo):** Milo looked at the leaf 71 times in 35 s. A few looks said tomato, but the average was **grape black rot, 84%**, which was correct.
+- **Through Milo's camera, with printed photos:**
 
   | Photo | Result |
   | --- | --- |
-  | Grape black rot (print) | ✅ Correct, 83% and 98.9% in two runs |
+  | Grape black rot (print) | ✅ Correct |
   | Potato early blight (phone screen) | ✅ Correct, 98% |
-  | Potato early blight (home print) | ❌ Said potato late blight. The crop was right, but the print lost the spot detail |
+  | Potato early blight (home print) | ❌ Said potato late blight. The print lost the spot detail |
+  | Corn common rust (home print) | ❌ Said corn gray leaf spot, even after a 35 s live watch. The print is the likely cause |
 
-- **Straight walking:** with IMU heading correction, Milo ended a 15 s walk on a wood floor +3.5° off its starting heading.
-- **Turning (Dec 14):** for 45° left, 45° right and 90° left targets, the final measured turns after the legs settled were 40.4°, 37.0° and 95.9°.
+- **Straight walking:** a 20 s walk on a wood floor ended 2.6° off its starting heading (Dec 25).
+- **Turning:** 90° targets measured 96° left and 95° right (Dec 25), so `turn_dec25.py` now asks for 5° less.
 - **Farmer alert:** scan to WhatsApp photo + text + Urdu voice note, end to end on the Meta WhatsApp Cloud API test number.
+
+The demo uses printed leaf photos because there was no farm access in winter. It hasn't been tested on live plants.
 
 ### Quick start
 
-Everything runs on the X5 as root, from the home folder. Python packages: `smbus2`, `RPLCD`, `opencv-python`, `numpy`. `hobot_dnn` and `hobot_vio` come with RDKOS 3.5.0.
+Everything runs on the X5 as root, from the home folder. RDKOS 3.5.0 already includes ROS 2 (TogetheROS Humble), `hobot_dnn` and `hobot_vio`. The code also needs `opencv-python` and `numpy`. `ffmpeg` is optional: with it, the voice note arrives as a proper WhatsApp voice message instead of an audio file.
 
 ```bash
 # 1. Get the code onto the X5 (from your computer)
 git clone https://github.com/ayeshaq27/SpotMicro-Plant.git
-scp SpotMicro-Plant/stage3/code/*.py root@<board-ip>:~/
+cd SpotMicro-Plant/stage3/code
+scp *.py marker_np_cal.json root@<board-ip>:~/
 ssh root@<board-ip> "mkdir -p ~/plant"
-scp plant_resnet18_160_bayese_nv12.bin SpotMicro-Plant/stage3/code/classes.txt SpotMicro-Plant/stage3/code/predict_x5.py root@<board-ip>:~/plant/
+scp plant_resnet18_160_bayese_nv12.bin classes.txt predict_x5.py root@<board-ip>:~/plant/
 
 # 2. On the X5: install the Python packages
 pip3 install smbus2 RPLCD
@@ -69,26 +76,36 @@ i2cdetect -y -r 5                     # PCA9685 0x40 + 0x41, LCD 0x27
 i2cdetect -y -r 0                     # IMU 0x68
 python3 spotmicro_servos.py scan      # both servo boards answer
 
-# 4. Stand, then test the camera and the model
-python3 stand.py                      # glides all 12 servos to the stand pose
-python3 marker.py snap                # saves snap.jpg; red flag area %
-cd ~/plant && python3 predict_x5.py leaf.jpg && cd ~
-
-# 5. Run
-python3 scan.py now                   # scan the leaf in front of Milo, then alert the farmer
-python3 scan.py                       # standing still: wait for the red flag, then scan
-python3 demo.py                       # walk until the flag, stop, turn left 90
-python3 live.py                       # browser view at http://<board-ip>:8080 (what the camera sees)
+# 4. Stand, then calibrate the flag distance once (flag exactly 50 cm from the camera)
+python3 stand.py
+python3 marker_np.py calibrate 50
 ```
 
-**Farmer alerts (optional):** put the keys in `~/milo_secrets.env` on the X5. This file is never committed. See the top of `alert.py` for the keys it needs. Then run `python3 alert.py send Potato___Early_blight` to test. Without the file, Milo still scans and shows the result on the LCD.
+**Run the demo.** Open three terminals on the X5 and run this in each one first:
+
+```bash
+source /opt/tros/humble/setup.bash
+```
+
+| Terminal | Command | What it does |
+| --- | --- | --- |
+| 1 | `python3 milo_ros_alert.py` | Waits for a diagnosis, then messages the farmer |
+| 2 | `python3 milo_ros_monitor.py` | Prints every ROS 2 message live |
+| 3 | `python3 stand.py && python3 milo_ros_demo.py` | Milo's full demo |
+
+- **Test without sending a message:** add `--no-send` to `milo_ros_demo.py`.
+- **Test without walking:** add `--scan-only`, with Milo already facing the leaf.
+- **Camera view:** open `http://<board-ip>:8080` while the demo runs.
+- **Without ROS 2:** `python3 stand.py && python3 demo_dec25.py` runs the same demo in one process.
+
+**Farmer alerts (optional):** put the keys in `~/milo_secrets.env` on the X5. This file is never committed. See the top of `alert.py` for the keys it needs. Then run `python3 alert.py send Potato___Early_blight` to test. For a run without the keys, use `--no-send`.
 
 ### Stop and safe shutdown
 
-- **Ctrl+C** in any walking or turning script glides all legs back to the stand pose before exiting.
-- **Tilt cutoff:** if roll or pitch passes 25°, Milo stops and returns to stand.
-- **Go limp:** `python3 spotmicro_servos.py off` stops the servo pulses.
-- **Power off:** the rocker switch on the rear cover cuts the battery to all three buck converters (servos and X5).
+- **Ctrl+C** in terminal 3 glides all legs back to the stand pose. Ctrl+C also stops the other two nodes.
+- **Automatic stops:** Milo stops and returns to stand if it tilts past 25°, loses the camera for 1 s while walking, or walks 40 s without finding a flag.
+- **Go limp:** `python3 spotmicro_servos.py off` stops the servo pulses. Hold Milo first.
+- **Emergency stop:** the rocker switch on the rear cover cuts the battery to all three buck converters (servos and X5).
 - **Battery:** check it with a multimeter before each session. Full is 8.4 V. Stop and charge at about 7.0 V.
 
 Recovery steps for common failures are in [`stage3/TECHNICAL.md`](stage3/TECHNICAL.md#failure-recovery).
@@ -97,11 +114,14 @@ Recovery steps for common failures are in [`stage3/TECHNICAL.md`](stage3/TECHNIC
 
 | Model / workload | Runs on | Input | Latency / rate | Notes |
 | --- | --- | --- | --- | --- |
-| ResNet18 plant disease, INT8 (`plant_resnet18_160_bayese_nv12.bin`) | BPU | 160×160 NV12 | 3.2 ms per inference (`predict_x5.py`) | `hrt_model_exec perf`: `(fill in)` |
-| Leaf finder + red flag detector (OpenCV HSV) | CPU | 753×640 BGR | `(fill in)` | Runs on every camera frame |
-| Walking gait (IK + Bézier swing, 12 servos over I2C) | CPU | — | 50 Hz loop | Runs alongside the camera thread in `demo.py` |
+| ResNet18 plant disease, INT8 (`plant_resnet18_160_bayese_nv12.bin`) | BPU | 160×160 NV12 | 2.59 ms average, 385 FPS | `hrt_model_exec perf`, 1 thread, 200 frames |
+| Same model in the live demo | BPU | 160×160 NV12 | 2.8–2.9 ms per inference | Timed around each BPU call in `plant_demo_np.py` |
+| Full live look (camera frame, find the photo, clean it up, 2 inferences) | CPU + BPU | 753×640 BGR | About 2 looks per second | 71 looks in 35 s |
+| Walking gait (IK + Bézier swing, 12 servos over I2C) | CPU | — | 50 Hz loop | Runs alongside the flag detector |
 
-BPU proof: `(screenshot of hrt_model_exec perf)`.
+**BPU proof:** [`stage3/evidence/bpu_perf.txt`](stage3/evidence/bpu_perf.txt) is the full `hrt_model_exec perf` output.
+
+**Running at the same time:** the 50 Hz walk and the camera flag detector while Milo walks, then BPU inference and the live camera view while it watches the leaf.
 
 ---
 
@@ -110,6 +130,9 @@ BPU proof: `(screenshot of hrt_model_exec perf)`.
 - RDK X5 8GB kit
 - RDK Stereo Camera GS130W (dual SC132GS global-shutter sensors, MIPI CSI-2)
 - 64GB microSD card
+- SpotMicro 3D-printed body with 12x DS3225 servos and 2x PCA9685 servo drivers
+- GY-521 (MPU6050) IMU and a 16x2 I2C LCD
+- 2S 7.4 V 5200 mAh LiPo with three buck converters
 - Mac laptop as the development computer
 
 ## Software and dependencies
@@ -235,9 +258,16 @@ This resets when the cable is unplugged or the Mac restarts, so rerun the `ifcon
 ├── stage2/               # Proposal, roadmap, diagrams
 └── stage3/
     ├── TECHNICAL.md      # Architecture, interfaces, calibration, safety, known issues, recovery
-    ├── code/             # Everything that runs on Milo
-    └── evidence/         # Camera snaps and scan pictures
+    ├── code/             # Everything that runs on Milo, including the compiled model
+    └── evidence/         # BPU benchmark output, camera snaps and scan pictures
 ```
+
+## Credits
+
+- **Original SpotMicro design:** [Spotmicro - robot dog](https://www.thingiverse.com/thing:3445283) by Deok-yeon Kim (KDY0523), licensed under Creative Commons Attribution. Milo's body is based on this design. I changed some of the printed parts to fit the RDK X5, the stereo camera and the LCD, and added screw holes to the shoulder joints for the servo horns.
+- **Walking gait reference:** [spotMicro](https://github.com/mike4192/spotMicro) by Mike (mike4192), MIT License. Milo's walk was unstable at first, so I researched other SpotMicro builds and noticed that Mike's robot walks in a lower crouch and spends less time balancing on two feet. Trying the same on Milo cut the body sway and led to the final walk in `walk3_dec26.py`.
+
+Thank you both for sharing your work.
 
 ## Notes
 
